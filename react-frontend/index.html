@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartParking Report — React Frontend</title>
+
+  <!-- React 18 via CDN -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <!-- Babel untuk JSX di browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <!-- Axios untuk HTTP requests ke API -->
+  <script src="https://unpkg.com/axios/dist/axios.min.js"></script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+    }
+
+    /* ── Navbar ── */
+    .navbar {
+      background: #1b6ca8;
+      color: white;
+      padding: 0 32px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.15);
+      position: sticky; top: 0; z-index: 100;
+    }
+    .navbar-brand { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.5px; }
+    .navbar-brand span { color: #63e6be; }
+    .navbar-subtitle { font-size: 0.78rem; opacity: 0.75; }
+    .api-badge {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 20px;
+      padding: 4px 14px;
+      font-size: 0.78rem;
+      color: #a7f3d0;
+    }
+
+    /* ── Layout ── */
+    .container { max-width: 1100px; margin: 0 auto; padding: 32px 20px; }
+
+    /* ── Stats ── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .stat-card {
+      background: white;
+      border-radius: 14px;
+      padding: 20px 24px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      border-left: 4px solid #e2e8f0;
+    }
+    .stat-card.total  { border-left-color: #1b6ca8; }
+    .stat-card.ringan { border-left-color: #10b981; }
+    .stat-card.sedang { border-left-color: #f59e0b; }
+    .stat-card.berat  { border-left-color: #ef4444; }
+    .stat-val { font-size: 2.2rem; font-weight: 800; line-height: 1; }
+    .stat-card.total  .stat-val { color: #1b6ca8; }
+    .stat-card.ringan .stat-val { color: #10b981; }
+    .stat-card.sedang .stat-val { color: #f59e0b; }
+    .stat-card.berat  .stat-val { color: #ef4444; }
+    .stat-label { font-size: 0.82rem; color: #718096; margin-top: 4px; }
+
+    /* ── Card ── */
+    .card {
+      background: white;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .card-title { font-size: 1.1rem; font-weight: 700; color: #2d3748; }
+
+    /* ── Buttons ── */
+    .btn {
+      padding: 8px 18px;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-primary { background: #1b6ca8; color: white; }
+    .btn-primary:hover:not(:disabled) { background: #145374; }
+    .btn-success { background: #10b981; color: white; }
+    .btn-success:hover:not(:disabled) { background: #059669; }
+    .btn-danger  { background: #ef4444; color: white; }
+    .btn-danger:hover:not(:disabled)  { background: #dc2626; }
+    .btn-outline { background: transparent; border: 1px solid #cbd5e0; color: #4a5568; }
+    .btn-outline:hover { background: #f7fafc; }
+    .btn-sm { padding: 5px 12px; font-size: 0.8rem; }
+    .btn-warning { background: #f59e0b; color: white; }
+    .btn-warning:hover:not(:disabled) { background: #d97706; }
+
+    /* ── Table ── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th {
+      background: #f7fafc;
+      padding: 10px 14px;
+      text-align: left;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #718096;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      border-bottom: 2px solid #e2e8f0;
+      white-space: nowrap;
+    }
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f7fafc; }
+
+    /* ── Badge ── */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .badge-ringan { background: #d1fae5; color: #065f46; }
+    .badge-sedang { background: #fef3c7; color: #92400e; }
+    .badge-berat  { background: #fee2e2; color: #991b1b; }
+
+    /* ── Form ── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media(max-width:600px) { .form-grid { grid-template-columns: 1fr; } }
+    .form-full { grid-column: 1 / -1; }
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: #4a5568;
+      margin-bottom: 6px;
+    }
+    .form-group input,
+    .form-group select,
+    .form-group textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e0;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-family: inherit;
+      outline: none;
+      transition: border .15s;
+    }
+    .form-group input:focus,
+    .form-group select:focus,
+    .form-group textarea:focus { border-color: #1b6ca8; box-shadow: 0 0 0 3px rgba(27,108,168,0.1); }
+    .status-hint {
+      margin-top: 6px;
+      font-size: 0.78rem;
+      color: #718096;
+      padding: 6px 10px;
+      background: #f7fafc;
+      border-radius: 6px;
+    }
+
+    /* ── Modal ── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 999;
+      padding: 20px;
+    }
+    .modal-box {
+      background: white;
+      border-radius: 16px;
+      padding: 28px;
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+    .modal-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 20px;
+      color: #2d3748;
+    }
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+
+    /* ── Alert ── */
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.88rem;
+      font-weight: 500;
+    }
+    .alert-success { background: #d1fae5; color: #065f46; border: 1px solid #a7f3d0; }
+    .alert-error   { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .alert-info    { background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+
+    /* ── Loading / Empty ── */
+    .loading-wrap, .empty-wrap {
+      text-align: center;
+      padding: 48px 20px;
+      color: #a0aec0;
+    }
+    .spinner {
+      width: 36px; height: 36px;
+      border: 3px solid #e2e8f0;
+      border-top-color: #1b6ca8;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── API info ── */
+    .endpoint-list { font-size: 0.82rem; }
+    .endpoint-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .endpoint-row:last-child { border-bottom: none; }
+    .method-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      min-width: 60px;
+      text-align: center;
+    }
+    .method-get    { background: #dbeafe; color: #1d4ed8; }
+    .method-post   { background: #d1fae5; color: #065f46; }
+    .method-put    { background: #fef3c7; color: #92400e; }
+    .method-delete { background: #fee2e2; color: #991b1b; }
+    .endpoint-url  { font-family: monospace; color: #4a5568; }
+    .endpoint-desc { color: #718096; margin-left: auto; font-size: 0.78rem; }
+
+    .tab-bar { display: flex; gap: 4px; margin-bottom: 24px; border-bottom: 2px solid #e2e8f0; }
+    .tab-btn {
+      padding: 10px 20px;
+      border: none;
+      background: none;
+      cursor: pointer;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #718096;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: all .15s;
+    }
+    .tab-btn.active { color: #1b6ca8; border-bottom-color: #1b6ca8; }
+  </style>
+</head>
+<body>
+
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useEffect, useCallback } = React;
+
+// ── Konfigurasi API ───────────────────────────────────────────────────────────
+const API_BASE = 'http://localhost/smartparking_report/api/laporan';
+
+// ── Helper ────────────────────────────────────────────────────────────────────
+function tentukanStatus(jumlah) {
+  const n = parseInt(jumlah);
+  if (n >= 1  && n <= 5)  return 'Ringan';
+  if (n >= 6  && n <= 15) return 'Sedang';
+  if (n > 15)             return 'Berat';
+  return '—';
+}
+
+function BadgeStatus({ status }) {
+  const cls = status ? `badge badge-${status.toLowerCase()}` : 'badge';
+  return <span className={cls}>{status || '—'}</span>;
+}
+
+// ── Form Modal (Tambah / Edit) ─────────────────────────────────────────────────
+function FormModal({ mode, data, onClose, onSaved }) {
+  const isEdit = mode === 'edit';
+  const [form, setForm]     = useState({
+    lokasi: data?.lokasi || '',
+    waktu_laporan: data?.waktu_laporan
+      ? new Date(data.waktu_laporan).toISOString().slice(0,16)
+      : '',
+    jumlah_kendaraan: data?.jumlah_kendaraan || '',
+    deskripsi: data?.deskripsi || '',
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError]     = useState('');
+
+  const statusPreview = form.jumlah_kendaraan ? tentukanStatus(form.jumlah_kendaraan) : null;
+
+  const handleChange = e => {
+    setForm(f => ({ ...f, [e.target.name]: e.target.value }));
+  };
+
+  const handleSubmit = async () => {
+    setError('');
+    if (!form.lokasi || !form.waktu_laporan || !form.jumlah_kendaraan) {
+      setError('Lokasi, waktu laporan, dan jumlah kendaraan wajib diisi.');
+      return;
+    }
+    if (parseInt(form.jumlah_kendaraan) < 1) {
+      setError('Jumlah kendaraan minimal 1.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const payload = {
+        lokasi: form.lokasi,
+        waktu_laporan: form.waktu_laporan.replace('T', ' ') + ':00',
+        jumlah_kendaraan: parseInt(form.jumlah_kendaraan),
+        deskripsi: form.deskripsi,
+        user_id: 1,
+      };
+
+      let res;
+      if (isEdit) {
+        // PUT /api/laporan/{id}
+        res = await axios.put(`${API_BASE}/${data.id}`, payload);
+      } else {
+        // POST /api/laporan
+        res = await axios.post(API_BASE, payload);
+      }
+
+      if (res.data.status === 'success') {
+        onSaved(res.data.message);
+      } else {
+        setError(res.data.message || 'Terjadi kesalahan.');
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Gagal terhubung ke API. Pastikan server berjalan.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-box" onClick={e => e.stopPropagation()}>
+        <div className="modal-title">
+          {isEdit ? '✏️ Edit Laporan' : '➕ Tambah Laporan Baru'}
+        </div>
+
+        {error && <div className="alert alert-error">{error}</div>}
+
+        <div className="form-grid">
+          <div className="form-group form-full">
+            <label>Lokasi Kejadian *</label>
+            <input
+              type="text"
+              name="lokasi"
+              value={form.lokasi}
+              onChange={handleChange}
+              placeholder="Contoh: Pasar Baleendah, RSUD, Terminal"
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Waktu Pelaporan *</label>
+            <input
+              type="datetime-local"
+              name="waktu_laporan"
+              value={form.waktu_laporan}
+              onChange={handleChange}
+            />
+          </div>
+
+          <div className="form-group">
+            <label>Jumlah Kendaraan *</label>
+            <input
+              type="number"
+              name="jumlah_kendaraan"
+              value={form.jumlah_kendaraan}
+              onChange={handleChange}
+              min="1"
+              placeholder="Contoh: 8"
+            />
+            {statusPreview && (
+              <div className="status-hint">
+                Status otomatis: <BadgeStatus status={statusPreview} />
+                &nbsp;(1–5=Ringan, 6–15=Sedang, &gt;15=Berat)
+              </div>
+            )}
+          </div>
+
+          <div className="form-group form-full">
+            <label>Deskripsi Kondisi Lapangan</label>
+            <textarea
+              name="deskripsi"
+              value={form.deskripsi}
+              onChange={handleChange}
+              rows="3"
+              placeholder="Penjelasan singkat kondisi parkir liar (opsional)"
+            />
+          </div>
+        </div>
+
+        <div className="modal-actions">
+          <button className="btn btn-outline" onClick={onClose} disabled={loading}>Batal</button>
+          <button className="btn btn-primary" onClick={handleSubmit} disabled={loading}>
+            {loading ? '⏳ Menyimpan...' : (isEdit ? '💾 Perbarui' : '💾 Simpan')}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Konfirmasi Hapus ──────────────────────────────────────────────────────────
+function ConfirmDelete({ item, onClose, onDeleted }) {
+  const [loading, setLoading] = useState(false);
+  const [error, setError]     = useState('');
+
+  const handleDelete = async () => {
+    setLoading(true);
+    try {
+      // DELETE /api/laporan/{id}
+      const res = await axios.delete(`${API_BASE}/${item.id}`);
+      if (res.data.status === 'success') {
+        onDeleted(res.data.message);
+      } else {
+        setError(res.data.message);
+      }
+    } catch (err) {
+      setError(err.response?.data?.message || 'Gagal menghapus data.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-box" style={{ maxWidth: 420, textAlign: 'center' }} onClick={e => e.stopPropagation()}>
+        <div style={{ fontSize: '3rem', marginBottom: 12 }}>🗑️</div>
+        <div className="modal-title" style={{ color: '#991b1b' }}>Hapus Laporan?</div>
+        <p style={{ color: '#718096', marginBottom: 8 }}>
+          Laporan di <strong>"{item.lokasi}"</strong> akan dihapus permanen.
+        </p>
+        {error && <div className="alert alert-error" style={{ textAlign:'left', marginTop:12 }}>{error}</div>}
+        <div className="modal-actions" style={{ justifyContent: 'center' }}>
+          <button className="btn btn-outline" onClick={onClose} disabled={loading}>Batal</button>
+          <button className="btn btn-danger" onClick={handleDelete} disabled={loading}>
+            {loading ? '⏳ Menghapus...' : '🗑️ Ya, Hapus'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Tab: Info API ─────────────────────────────────────────────────────────────
+function TabApi() {
+  const base = 'http://localhost/smartparking_report/api/laporan';
+  const endpoints = [
+    { method:'GET',    color:'method-get',    url: base,       desc:'Semua data laporan' },
+    { method:'GET',    color:'method-get',    url: `${base}/{id}`, desc:'Detail laporan by ID' },
+    { method:'POST',   color:'method-post',   url: base,       desc:'Tambah laporan baru' },
+    { method:'PUT',    color:'method-put',    url: `${base}/{id}`, desc:'Update laporan' },
+    { method:'PATCH',  color:'method-put',    url: `${base}/{id}`, desc:'Update laporan (partial)' },
+    { method:'DELETE', color:'method-delete', url: `${base}/{id}`, desc:'Hapus laporan' },
+  ];
+
+  const [testResult, setTestResult] = useState(null);
+  const [testing, setTesting]       = useState(false);
+
+  const testGet = async () => {
+    setTesting(true);
+    setTestResult(null);
+    try {
+      const res = await axios.get(base);
+      setTestResult({ ok: true, data: res.data });
+    } catch (err) {
+      setTestResult({ ok: false, msg: err.message });
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  return (
+    <div>
+      <div className="card">
+        <div className="card-title" style={{ marginBottom: 16 }}>📡 RESTful API Endpoints</div>
+        <div className="alert alert-info" style={{ marginBottom: 16 }}>
+          Base URL: <code style={{ fontFamily:'monospace', fontWeight:700 }}>{base}</code>
+          &nbsp;— Dapat diuji via <strong>Postman</strong>
+        </div>
+        <div className="endpoint-list">
+          {endpoints.map((ep, i) => (
+            <div className="endpoint-row" key={i}>
+              <span className={`method-badge ${ep.color}`}>{ep.method}</span>
+              <span className="endpoint-url">{ep.url}</span>
+              <span className="endpoint-desc">{ep.desc}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{ marginBottom: 12 }}>🧪 Test API Langsung</div>
+        <p style={{ color:'#718096', fontSize:'0.88rem', marginBottom:14 }}>
+          Klik tombol di bawah untuk memanggil GET /api/laporan dan melihat response JSON.
+        </p>
+        <button className="btn btn-primary" onClick={testGet} disabled={testing}>
+          {testing ? '⏳ Memanggil API...' : '▶ Test GET /api/laporan'}
+        </button>
+
+        {testResult && (
+          <div style={{ marginTop: 16 }}>
+            <div className={`alert ${testResult.ok ? 'alert-success' : 'alert-error'}`}>
+              {testResult.ok ? '✅ API berhasil dipanggil!' : `❌ Error: ${testResult.msg}`}
+            </div>
+            {testResult.ok && (
+              <pre style={{
+                background: '#1a202c', color: '#a0f0c0', padding: 16,
+                borderRadius: 8, fontSize: '0.78rem', overflow: 'auto',
+                maxHeight: 320, marginTop: 8
+              }}>
+                {JSON.stringify(testResult.data, null, 2)}
+              </pre>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="card-title" style={{ marginBottom: 12 }}>📝 Contoh Request Postman</div>
+        <p style={{ color:'#718096', fontSize:'0.85rem', marginBottom:12 }}>Body JSON untuk POST/PUT:</p>
+        <pre style={{
+          background: '#1a202c', color: '#90cdf4', padding: 16,
+          borderRadius: 8, fontSize: '0.8rem', overflow: 'auto'
+        }}>
+{`{
+  "user_id": 1,
+  "lokasi": "Pasar Baleendah",
+  "waktu_laporan": "2024-06-14 09:30:00",
+  "jumlah_kendaraan": 8,
+  "deskripsi": "Kendaraan memenuhi bahu jalan"
+}`}
+        </pre>
+        <p style={{ color:'#718096', fontSize:'0.82rem', marginTop:12 }}>
+          ⚠️ Status pelanggaran ditentukan otomatis oleh server berdasarkan jumlah kendaraan.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ── Tab: Data Laporan ─────────────────────────────────────────────────────────
+function TabLaporan() {
+  const [laporan, setLaporan]   = useState([]);
+  const [loading, setLoading]   = useState(true);
+  const [error, setError]       = useState('');
+  const [flash, setFlash]       = useState('');
+  const [modal, setModal]       = useState(null); // null | {type:'add'|'edit'|'delete', data}
+
+  // Fetch semua laporan dari API
+  const fetchLaporan = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      // GET /api/laporan
+      const res = await axios.get(API_BASE);
+      if (res.data.status === 'success') {
+        setLaporan(res.data.data);
+      } else {
+        setError('Gagal memuat data dari API.');
+      }
+    } catch (err) {
+      setError('Tidak dapat terhubung ke API. Pastikan XAMPP berjalan dan project sudah benar.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchLaporan(); }, [fetchLaporan]);
+
+  const handleSaved = (msg) => {
+    setModal(null);
+    setFlash(msg || 'Data berhasil disimpan.');
+    fetchLaporan();
+    setTimeout(() => setFlash(''), 3500);
+  };
+
+  const handleDeleted = (msg) => {
+    setModal(null);
+    setFlash(msg || 'Data berhasil dihapus.');
+    fetchLaporan();
+    setTimeout(() => setFlash(''), 3500);
+  };
+
+  // Stats
+  const total   = laporan.length;
+  const ringan  = laporan.filter(r => r.status_pelanggaran === 'Ringan').length;
+  const sedang  = laporan.filter(r => r.status_pelanggaran === 'Sedang').length;
+  const berat   = laporan.filter(r => r.status_pelanggaran === 'Berat').length;
+
+  return (
+    <div>
+      {/* Stat cards */}
+      <div className="stats-row">
+        <div className="stat-card total">
+          <div className="stat-val">{total}</div>
+          <div className="stat-label">Total Laporan</div>
+        </div>
+        <div className="stat-card ringan">
+          <div className="stat-val">{ringan}</div>
+          <div className="stat-label">Pelanggaran Ringan</div>
+        </div>
+        <div className="stat-card sedang">
+          <div className="stat-val">{sedang}</div>
+          <div className="stat-label">Pelanggaran Sedang</div>
+        </div>
+        <div className="stat-card berat">
+          <div className="stat-val">{berat}</div>
+          <div className="stat-label">Pelanggaran Berat</div>
+        </div>
+      </div>
+
+      {flash && <div className="alert alert-success">✅ {flash}</div>}
+      {error && <div className="alert alert-error">❌ {error}</div>}
+
+      {/* Tabel laporan */}
+      <div className="card">
+        <div className="card-header">
+          <div className="card-title">📋 Data Laporan Parkir Liar</div>
+          <div style={{ display:'flex', gap:8, alignItems:'center' }}>
+            <button className="btn btn-outline btn-sm" onClick={fetchLaporan} disabled={loading}>
+              🔄 Refresh
+            </button>
+            <button className="btn btn-primary" onClick={() => setModal({ type:'add' })}>
+              ➕ Tambah Laporan
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="loading-wrap">
+            <div className="spinner" />
+            <p>Mengambil data dari API...</p>
+          </div>
+        ) : laporan.length === 0 ? (
+          <div className="empty-wrap">
+            <div style={{ fontSize: '3rem', marginBottom: 12 }}>🅿️</div>
+            <p>Belum ada data laporan.</p>
+          </div>
+        ) : (
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Lokasi</th>
+                  <th>Waktu Laporan</th>
+                  <th>Jml Kendaraan</th>
+                  <th>Status</th>
+                  <th>Deskripsi</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {laporan.map((row, i) => (
+                  <tr key={row.id}>
+                    <td style={{ color:'#a0aec0', fontSize:'0.8rem' }}>{i+1}</td>
+                    <td><strong>{row.lokasi}</strong></td>
+                    <td style={{ fontSize:'0.82rem', color:'#4a5568', whiteSpace:'nowrap' }}>
+                      {new Date(row.waktu_laporan).toLocaleString('id-ID')}
+                    </td>
+                    <td style={{ textAlign:'center', fontWeight:700 }}>{row.jumlah_kendaraan}</td>
+                    <td><BadgeStatus status={row.status_pelanggaran} /></td>
+                    <td style={{ maxWidth:160, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap', color:'#718096', fontSize:'0.85rem' }}>
+                      {row.deskripsi || '—'}
+                    </td>
+                    <td>
+                      <div style={{ display:'flex', gap:6 }}>
+                        <button
+                          className="btn btn-warning btn-sm"
+                          onClick={() => setModal({ type:'edit', data: row })}
+                        >✏️</button>
+                        <button
+                          className="btn btn-danger btn-sm"
+                          onClick={() => setModal({ type:'delete', data: row })}
+                        >🗑️</button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modals */}
+      {modal?.type === 'add' && (
+        <FormModal mode="add" data={null} onClose={() => setModal(null)} onSaved={handleSaved} />
+      )}
+      {modal?.type === 'edit' && (
+        <FormModal mode="edit" data={modal.data} onClose={() => setModal(null)} onSaved={handleSaved} />
+      )}
+      {modal?.type === 'delete' && (
+        <ConfirmDelete item={modal.data} onClose={() => setModal(null)} onDeleted={handleDeleted} />
+      )}
+    </div>
+  );
+}
+
+// ── App Root ──────────────────────────────────────────────────────────────────
+function App() {
+  const [tab, setTab] = useState('laporan');
+
+  return (
+    <div>
+      <nav className="navbar">
+        <div>
+          <div className="navbar-brand">Smart<span>Parking</span> Report</div>
+          <div className="navbar-subtitle">Frontend React — Terhubung ke RESTful API</div>
+        </div>
+        <span className="api-badge">⚡ axios + fetch API</span>
+      </nav>
+
+      <div className="container">
+        <div className="tab-bar">
+          <button
+            className={`tab-btn ${tab === 'laporan' ? 'active' : ''}`}
+            onClick={() => setTab('laporan')}
+          >📋 Data Laporan</button>
+          <button
+            className={`tab-btn ${tab === 'api' ? 'active' : ''}`}
+            onClick={() => setTab('api')}
+          >📡 Info API</button>
+        </div>
+
+        {tab === 'laporan' && <TabLaporan />}
+        {tab === 'api'     && <TabApi />}
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(<App />);
+</script>
+</body>
+</html>
